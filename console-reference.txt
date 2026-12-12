@@ -1,0 +1,62 @@
+﻿Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+// Inisialiasi variabel
+Random random = new();
+bool playAgain;
+const int min = 1, max = 100, maxAttempts = 10;
+int guess, attempts, number;
+string response;
+do
+{
+    // nilai variabel awal
+    attempts = maxAttempts;
+    number = random.Next(min, max + 1);
+
+    Console.WriteLine($"\n=== Tebak Angka ({min}-{max}) | Total Kesempatan: {attempts} ===");
+    while (attempts > 0)
+    {
+        Console.Write("Pilihlah angka dari " + min + " - " + max + " : ");
+        string? input = Console.ReadLine();
+
+        // cek apakah input angka atau bukan
+        if (!int.TryParse(input, out guess))
+        {
+            Console.WriteLine("Bukan angka! Silahkan pilih kembali.");
+            continue; //skip sisa round ini, lalu ulang dari atas while
+        }
+
+        // cek apakah angka masih di dalam rentang 1-100
+        if (guess < min || guess > max)
+        {
+            Console.WriteLine($"Pilih antara {min}-{max}! Silahkan pilih kembali.");
+            continue;
+        }
+
+        // cek tebakan user dengan angka acak dari sistem
+        if (guess == number)
+        {
+            int usedAttempts = maxAttempts - attempts + 1;
+            Console.WriteLine($"Tebakan anda benar🤩 ({usedAttempts} kali percobaan)");
+            break; // paksa selesai looping apabila sudah terpenuhi
+        }
+        else if (guess < number)
+        {
+            attempts--; //mengurangi kesempatan menebak jika tebakan valid tapi salah
+            Console.WriteLine($"{guess} Terlalu rendah. Sisa kesempatan: {attempts}");
+        }
+        else if (guess > number)
+        {
+            attempts--;
+            Console.WriteLine($"{guess} Terlalu tinggi. Sisa kesempatan: {attempts}");
+        }
+    }
+    // kondisi ketika kesempatan untuk menebak sudah habis
+    if (attempts == 0)
+    {
+        Console.WriteLine("Game Over! Angka yang benar: " + number);
+    }
+
+    Console.Write("Main lagi? (Y/N): ");
+    response = (Console.ReadLine() ?? "").Trim().ToUpper();
+    playAgain = (response == "Y");
+} while (playAgain);
