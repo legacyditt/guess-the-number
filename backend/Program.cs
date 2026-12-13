@@ -1,41 +1,42 @@
+using GuessNumberApi.Endpoints;
+using GuessNumberApi.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// 1. Dokumentasi OpenAPI (aktif saat Development)
 builder.Services.AddOpenApi();
+
+// 2. Daftarkan GameService sebagai Singleton agar memori sesi (_sessions) bertahan antar request
+builder.Services.AddSingleton<GameService>();
+
+// 3. Konfigurasi CORS agar SvelteKit (localhost:5173) diizinkan akses API ini
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendPolicy", policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// 4. Pipeline middleware HTTP
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+else
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    // Paksa HTTPS hanya di production agar dev lokal di http://localhost:5253 tidak bentrok
+    app.UseHttpsRedirection();
+}
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+// Pasang CORS sebelum endpoint dipetakan
+app.UseCors("FrontendPolicy");
+
+// 5. Daftarkan seluruh endpoint game (/api/game/start & /api/game/{id}/guess)
+app.MapGameEndpoints();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
