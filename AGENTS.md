@@ -6,12 +6,17 @@ The user is learning by building: **the user writes and executes the implementat
 Provide code, explanations, and verification commands in chat; edit or create project source files directly only when the user explicitly asks you to apply changes.
 
 ## Required Structure for Every Implementation Step
-When guiding or explaining a step, always include:
+Present **one file at a time** (per-file layout): show the complete code first, then immediately below that file explain its syntax, function, industry best practices, and when to use it. End the step with verification commands.
 1. **Target Path & Code** — exact file path and complete, copy-ready code or CLI commands.
-2. **Penjelasan & Fungsi** — clear breakdown of what each class, method, attribute, or config line does and why it exists.
-3. **Best Practice Industri** — production standards, security/performance considerations, and common pitfalls to avoid.
-4. **Kondisi Kapan Harus Digunakan** — concrete scenarios where this pattern/code is required vs when a simpler alternative is better.
-5. **Verifikasi** — exact terminal commands (`dotnet build`, `dotnet test`, `docker compose`, `curl`) to prove the step works.
+2. **Penjelasan Sintaks & Fungsi** — breakdown of C# syntax, attributes, types, and why each part exists.
+3. **Best Practice Industri** — production standards, security/performance considerations, and common pitfalls.
+4. **Kondisi Kapan Harus Digunakan** — concrete scenarios where this pattern is required vs simpler alternatives.
+5. **Verifikasi** — exact terminal commands (`dotnet build`, `dotnet test`, `docker compose`, `curl`) at the end of the step.
+
+## Code Documentation Standard (.NET Industry)
+- Write XML documentation (`/// <summary>`, `<typeparam>`, `<param>`, `<returns>`) in **English** on public classes, interfaces, DTOs, and non-trivial public methods/constants.
+- Omit XML docs on self-explanatory properties (avoid comment noise).
+- Write inline `//` comments in **English** only to explain *why* (non-obvious invariants, ordering, edge cases), never *what*.
 
 ## Target Backend Architecture
 Follow the `NagiFarm.Api` layered structure in `backend/`:
