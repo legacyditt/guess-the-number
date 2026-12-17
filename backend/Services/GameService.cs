@@ -15,7 +15,16 @@ public class GameService
 
     // Penyimpanan sesi di memori yang aman untuk banyak request bersamaan (thread-safe)
     private readonly ConcurrentDictionary<Guid, GameSession> _sessions = new();
+     private readonly Func<int, int, int> _nextRandom;
 
+    // Constructor default untuk production (DI)
+    public GameService() : this(Random.Shared.Next) { }
+
+    // Constructor untuk unit test agar angka acak bisa dikendalikan
+    public GameService(Func<int, int, int> nextRandom)
+    {
+        _nextRandom = nextRandom;
+    }
     // Memulai sesi game baru dan mengacak angka rahasia
     public GameResponse StartGame()
     {
