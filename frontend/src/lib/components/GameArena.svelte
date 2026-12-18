@@ -43,18 +43,22 @@
 	let errorMessage = $state<string | null>(null);
 	let shakeScreen = $state(false);
 
-	// Reset local guess history whenever the backend issues a fresh gameId
+		let lastGameId = '';
+
+	// Reset local guess history only when the backend issues a different gameId
 	$effect(() => {
-		void game.gameId;
-		history = [];
-		guessInput = '';
-		errorMessage = null;
+		if (game.gameId !== lastGameId) {
+			lastGameId = game.gameId;
+			history = [];
+			guessInput = '';
+			errorMessage = null;
+		}
 	});
 
 	const searchWindow = $derived(computeSearchWindow(game.min, game.max, history));
 	const lastGuess = $derived(history[0] ?? null);
-	const isWon = $derived(game.status === 'Won');
-	const isLost = $derived(game.status === 'Lost');
+	const isWon = $derived(game.status.toLowerCase() === 'won');
+    const isLost = $derived(game.status.toLowerCase() === 'lost');
 	const isFinished = $derived(isWon || isLost);
 
 	const windowLeftPct = $derived(((searchWindow.low - game.min) / (game.max - game.min + 1)) * 100);
@@ -91,26 +95,26 @@
 		loading = true;
 		try {
 			const updated = await api.makeGuess(token, game.gameId, parsed);
-			const hint =
-				updated.status === 'Won'
-					? 'win'
-					: updated.message.toLowerCase().includes('rendah')
-						? 'low'
-						: 'high';
+			const won = updated.status.toLowerCase() === 'won';
+const hint = won
+	? 'win'
+	: updated.message.toLowerCase().includes('rendah')
+		? 'low'
+		: 'high';
 
-			history = [{ guess: parsed, hint }, ...history];
-			guessInput = '';
-			onGameChange(updated);
+history = [{ guess: parsed, hint }, ...history];
+guessInput = '';
+onGameChange(updated);
 
-			if (updated.status === 'Won') {
-				confetti({
-					particleCount: 90,
-					spread: 70,
-					origin: { y: 0.6 }
-				});
-			} else {
-				triggerShake();
-			}
+if (won) {
+	confetti({
+		particleCount: 90,
+		spread: 70,
+		origin: { y: 0.6 }
+	});
+} else {
+	triggerShake();
+}
 		} catch (err) {
 			errorMessage =
 				err instanceof ApiError ? err.message : 'Gagal mengirim tebakan. Coba lagi.';
@@ -284,7 +288,7 @@
 
 				<Button variant="outline" size="lg" class="w-full" onclick={onNewGame}>
 					<Plus class="size-4" />
-					<span>+ MAIN GAME BARU</span>
+					<span>MAIN GAME BARU</span>
 				</Button>
 			</aside>
 		</main>

@@ -55,7 +55,7 @@
 
 	function handleGameChange(updated: GameState) {
 		game = updated;
-		if (updated.status === 'Won') {
+		if (updated.status === 'won') {
 			void loadLeaderboard();
 		}
 	}
