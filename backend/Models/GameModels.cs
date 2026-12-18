@@ -30,17 +30,3 @@ public class GameSession
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? FinishedAt { get; set; }
 }
-
-// Temporary records kept until Step 5/6 migrates GameService and GameEndpoints to DTOs.
-public record GuessRequest(int Guess);
-
-public record GameResponse(
-    Guid GameId,
-    string Status,
-    string Message,
-    int AttemptsLeft,
-    int Min,
-    int Max,
-    int? UsedAttempts = null,
-    int? SecretNumber = null
-);

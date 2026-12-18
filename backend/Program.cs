@@ -1,48 +1,95 @@
-using GuessNumberApi.Endpoints;
-using GuessNumberApi.Services;
+using System.Text;
+using Asp.Versioning;
 using GuessNumberApi.Data;
+using GuessNumberApi.Middleware;
+using GuessNumberApi.Models;
+using GuessNumberApi.Services;
+using GuessNumberApi.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Dokumentasi OpenAPI (aktif saat Development)
-builder.Services.AddOpenApi();
-
+// 1. Database & Dependency Injection
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
         .UseSnakeCaseNamingConvention());
 
-// 2. Daftarkan GameService sebagai Singleton agar memori sesi (_sessions) bertahan antar request
-builder.Services.AddSingleton<GameService>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IGameService, GameService>();
 
-// 3. Konfigurasi CORS agar SvelteKit (localhost:5173) diizinkan akses API ini
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
+
+// 2. CORS (allow SvelteKit dev server)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
     {
         policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+            .AllowAnyHeader()
+            .AllowAnyMethod();
     });
 });
 
+// 3. API Versioning (/api/v1/...)
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1.0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+}).AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
+
+// 4. JWT Authentication & Authorization
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
-// 4. Pipeline middleware HTTP
+// 5. HTTP Pipeline (middleware order matters)
+app.UseMiddleware<ExceptionMiddleware>();
+
+await DbSeeder.SeedAsync(app.Services);
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 else
 {
-    // Paksa HTTPS hanya di production agar dev lokal di http://localhost:5253 tidak bentrok
     app.UseHttpsRedirection();
 }
 
-// Pasang CORS sebelum endpoint dipetakan
 app.UseCors("FrontendPolicy");
 
-// 5. Daftarkan seluruh endpoint game (/api/game/start & /api/game/{id}/guess)
-app.MapGameEndpoints();
+// Authentication must run before Authorization so HttpContext.User is populated first.
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
 
 app.Run();
