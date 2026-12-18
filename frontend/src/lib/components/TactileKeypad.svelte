@@ -1,4 +1,7 @@
 <script lang="ts">
+	/**
+	 * Tactile 0-9 and CLR keypad for quick touch or mouse number entry.
+	 */
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	interface Props {

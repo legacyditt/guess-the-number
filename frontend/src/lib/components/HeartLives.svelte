@@ -1,4 +1,7 @@
 <script lang="ts">
+	/**
+	 * Displays remaining player attempts as Neo-Brutalist heart icons with a low-life pulse warning.
+	 */
 	import { Heart } from '@lucide/svelte';
 
 	interface Props {
