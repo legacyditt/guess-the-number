@@ -9,6 +9,9 @@ import type {
 const API_BASE_URL =
 	(import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:5253';
 
+/**
+ * Typed HTTP error thrown when an API request fails or returns a non-success envelope.
+ */
 export class ApiError extends Error {
 	status: number;
 	errors?: Record<string, string[]> | null;
@@ -21,6 +24,14 @@ export class ApiError extends Error {
 	}
 }
 
+/**
+ * Executes an HTTP JSON request, attaching a Bearer token when provided and unwrapping {@link ApiResponse}.
+ * @param path Relative API endpoint path.
+ * @param options Optional Fetch API configuration.
+ * @param token Optional JWT access token for protected endpoints.
+ * @returns The unwrapped response payload.
+ * @throws {ApiError} When the HTTP status is non-2xx or the API envelope reports failure.
+ */
 async function request<T>(
 	path: string,
 	options: RequestInit = {},
@@ -52,6 +63,9 @@ async function request<T>(
 	return payload.data;
 }
 
+/**
+ * Typed API client for GuessNumberApi v1 auth and game endpoints.
+ */
 export const api = {
 	register(body: AuthPayload) {
 		return request<AuthResponse>('/api/v1/auth/register', {
