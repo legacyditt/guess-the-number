@@ -1,144 +1,125 @@
-using System.Collections.Concurrent;
+using GuessNumberApi.Common;
+using GuessNumberApi.Data;
+using GuessNumberApi.DTOs;
 using GuessNumberApi.Models;
+using GuessNumberApi.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace GuessNumberApi.Services;
 
-// Pembungkus hasil tebakan agar Service terpisah dari urusan HTTP (404/400/200)
-public record GuessResult(bool Found, bool IsValid, string? Error, GameResponse? Response);
-
-// Logika inti game (menggantikan logika console sebelumnya)
-public class GameService
+/// <summary>
+/// Implements guess-the-number game rules backed by PostgreSQL via EF Core.
+/// </summary>
+public class GameService(AppDbContext context) : IGameService
 {
     private const int DefaultMin = 1;
     private const int DefaultMax = 100;
     private const int DefaultMaxAttempts = 10;
 
-    // Penyimpanan sesi di memori yang aman untuk banyak request bersamaan (thread-safe)
-    private readonly ConcurrentDictionary<Guid, GameSession> _sessions = new();
-     private readonly Func<int, int, int> _nextRandom;
-
-    // Constructor default untuk production (DI)
-    public GameService() : this(Random.Shared.Next) { }
-
-    // Constructor untuk unit test agar angka acak bisa dikendalikan
-    public GameService(Func<int, int, int> nextRandom)
-    {
-        _nextRandom = nextRandom;
-    }
-    // Memulai sesi game baru dan mengacak angka rahasia
-    public GameResponse StartGame()
+    public async Task<GameDto> StartGameAsync(Guid userId)
     {
         var session = new GameSession
         {
+            UserId = userId,
             SecretNumber = Random.Shared.Next(DefaultMin, DefaultMax + 1),
             AttemptsLeft = DefaultMaxAttempts,
             MaxAttempts = DefaultMaxAttempts,
             Min = DefaultMin,
             Max = DefaultMax,
+            Status = "playing",
             IsFinished = false
         };
 
-        // Simpan sesi berdasarkan ID unik agar bisa dicari saat user menebak
-        _sessions[session.Id] = session;
+        context.GameSessions.Add(session);
+        await context.SaveChangesAsync();
 
-        return new GameResponse(
-            GameId: session.Id,
-            Status: "playing",
-            Message: $"Pilih angka antara {session.Min} - {session.Max}",
-            AttemptsLeft: session.AttemptsLeft,
-            Min: session.Min,
-            Max: session.Max
-        );
+        return MapToDto(session, $"Pilih angka antara {session.Min} - {session.Max}");
     }
 
-    // Memproses 1 kali tebakan user untuk sesi tertentu
-    public GuessResult MakeGuess(Guid gameId, int guess)
+    public async Task<GameDto> MakeGuessAsync(Guid gameId, Guid userId, int guess)
     {
-        // Cek apakah sesi dengan ID tersebut ada
-        if (!_sessions.TryGetValue(gameId, out var session))
+        var session = await context.GameSessions.FindAsync(gameId)
+            ?? throw new AppException("Sesi game tidak ditemukan.", StatusCodes.Status404NotFound);
+
+        // Prevent other authenticated players from guessing inside someone else's session.
+        if (session.UserId != userId)
         {
-            return new GuessResult(Found: false, IsValid: false, Error: "Sesi game tidak ditemukan.", Response: null);
+            throw new AppException("Anda tidak memiliki akses ke sesi game ini.", StatusCodes.Status403Forbidden);
         }
 
-        // Kunci sesi sementara agar 2 request bersamaan tidak merusak hitungan AttemptsLeft
-        lock (session)
+        if (session.IsFinished)
         {
-            // Tolak jika game sudah menang atau kalah
-            if (session.IsFinished)
-            {
-                return new GuessResult(Found: true, IsValid: false, Error: "Game sudah selesai. Silakan mulai game baru.", Response: null);
-            }
-
-            // Validasi rentang angka tanpa mengurangi sisa kesempatan
-            if (guess < session.Min || guess > session.Max)
-            {
-                return new GuessResult(Found: true, IsValid: false, Error: $"Angka harus antara {session.Min} dan {session.Max}.", Response: null);
-            }
-
-            // Kondisi menang: angka tebakan cocok
-            if (guess == session.SecretNumber)
-            {
-                int usedAttempts = session.MaxAttempts - session.AttemptsLeft + 1;
-                session.IsFinished = true;
-
-                return new GuessResult(
-                    Found: true,
-                    IsValid: true,
-                    Error: null,
-                    Response: new GameResponse(
-                        GameId: session.Id,
-                        Status: "won",
-                        Message: $"Tebakan anda benar! ({usedAttempts} kali percobaan)",
-                        AttemptsLeft: session.AttemptsLeft,
-                        Min: session.Min,
-                        Max: session.Max,
-                        UsedAttempts: usedAttempts,
-                        SecretNumber: session.SecretNumber
-                    )
-                );
-            }
-
-            // Tebakan valid tapi salah -> kurangi kesempatan
-            session.AttemptsLeft--;
-
-            // Kondisi kalah: kesempatan habis
-            if (session.AttemptsLeft == 0)
-            {
-                session.IsFinished = true;
-                return new GuessResult(
-                    Found: true,
-                    IsValid: true,
-                    Error: null,
-                    Response: new GameResponse(
-                        GameId: session.Id,
-                        Status: "lost",
-                        Message: $"Game Over! Angka yang benar: {session.SecretNumber}",
-                        AttemptsLeft: 0,
-                        Min: session.Min,
-                        Max: session.Max,
-                        SecretNumber: session.SecretNumber
-                    )
-                );
-            }
-
-            // Masih ada kesempatan -> beri petunjuk terlalu rendah / tinggi
-            string hint = guess < session.SecretNumber
-                ? $"{guess} terlalu rendah."
-                : $"{guess} terlalu tinggi.";
-
-            return new GuessResult(
-                Found: true,
-                IsValid: true,
-                Error: null,
-                Response: new GameResponse(
-                    GameId: session.Id,
-                    Status: "playing",
-                    Message: hint,
-                    AttemptsLeft: session.AttemptsLeft,
-                    Min: session.Min,
-                    Max: session.Max
-                )
-            );
+            throw new AppException("Game sudah selesai. Silakan mulai game baru.", StatusCodes.Status400BadRequest);
         }
+
+        if (guess < session.Min || guess > session.Max)
+        {
+            throw new AppException($"Angka harus antara {session.Min} dan {session.Max}.", StatusCodes.Status400BadRequest);
+        }
+
+        if (guess == session.SecretNumber)
+        {
+            var usedAttempts = session.MaxAttempts - session.AttemptsLeft + 1;
+            session.Status = "won";
+            session.IsFinished = true;
+            session.UsedAttempts = usedAttempts;
+            session.FinishedAt = DateTime.UtcNow;
+
+            await context.SaveChangesAsync();
+
+            return MapToDto(session, $"Tebakan anda benar! ({usedAttempts} kali percobaan)");
+        }
+
+        session.AttemptsLeft--;
+
+        if (session.AttemptsLeft == 0)
+        {
+            session.Status = "lost";
+            session.IsFinished = true;
+            session.FinishedAt = DateTime.UtcNow;
+
+            await context.SaveChangesAsync();
+
+            return MapToDto(session, $"Game Over! Angka yang benar: {session.SecretNumber}");
+        }
+
+        await context.SaveChangesAsync();
+
+        var hint = guess < session.SecretNumber
+            ? $"{guess} terlalu rendah."
+            : $"{guess} terlalu tinggi.";
+
+        return MapToDto(session, hint);
     }
+
+    public async Task<IReadOnlyList<LeaderboardEntryDto>> GetLeaderboardAsync(int limit = 10)
+    {
+        var safeLimit = Math.Clamp(limit, 1, 50);
+
+        return await context.GameSessions
+            .AsNoTracking()
+            .Where(g => g.Status == "won" && g.UsedAttempts != null && g.FinishedAt != null)
+            .OrderBy(g => g.UsedAttempts)
+            .ThenBy(g => g.FinishedAt)
+            .Take(safeLimit)
+            .Select(g => new LeaderboardEntryDto
+            {
+                Username = g.User.Username,
+                UsedAttempts = g.UsedAttempts!.Value,
+                FinishedAt = g.FinishedAt!.Value
+            })
+            .ToListAsync();
+    }
+
+    private static GameDto MapToDto(GameSession session, string message) => new()
+    {
+        GameId = session.Id,
+        Status = session.Status,
+        Message = message,
+        AttemptsLeft = session.AttemptsLeft,
+        Min = session.Min,
+        Max = session.Max,
+        UsedAttempts = session.UsedAttempts,
+        SecretNumber = session.IsFinished ? session.SecretNumber : null
+    };
 }

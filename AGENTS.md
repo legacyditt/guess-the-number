@@ -8,7 +8,7 @@ Provide code, explanations, and verification commands in chat; edit or create pr
 ## Required Structure for Every Implementation Step
 Present **one file at a time** (per-file layout): show the complete code first, then immediately below that file explain its syntax, function, industry best practices, and when to use it. End the step with verification commands.
 1. **Target Path & Code** — exact file path and complete, copy-ready code or CLI commands.
-2. **Penjelasan Sintaks & Fungsi** — breakdown of C# syntax, attributes, types, and why each part exists.
+2. **Penjelasan Sintaks & Fungsi** — explain in **simple, beginner-friendly Indonesian with everyday analogies** (avoid unexplained heavy jargon; if a C# term is used, explain what it means in plain words).
 3. **Best Practice Industri** — production standards, security/performance considerations, and common pitfalls.
 4. **Kondisi Kapan Harus Digunakan** — concrete scenarios where this pattern is required vs simpler alternatives.
 5. **Verifikasi** — exact terminal commands (`dotnet build`, `dotnet test`, `docker compose`, `curl`) at the end of the step.
