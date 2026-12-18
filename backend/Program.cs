@@ -1,10 +1,16 @@
 using GuessNumberApi.Endpoints;
 using GuessNumberApi.Services;
+using GuessNumberApi.Data;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Dokumentasi OpenAPI (aktif saat Development)
 builder.Services.AddOpenApi();
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .UseSnakeCaseNamingConvention());
 
 // 2. Daftarkan GameService sebagai Singleton agar memori sesi (_sessions) bertahan antar request
 builder.Services.AddSingleton<GameService>();

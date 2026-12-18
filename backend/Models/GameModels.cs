@@ -1,21 +1,39 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace GuessNumberApi.Models;
 
-// Data sesi 1 pemain yang disimpan di server
+/// <summary>
+/// Represents a single guess-the-number game session persisted in PostgreSQL.
+/// </summary>
 public class GameSession
 {
-    public Guid Id { get; init; } = Guid.NewGuid();
-    public int SecretNumber { get; init; }
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid UserId { get; set; }
+    public User User { get; set; } = null!;
+
+    public int SecretNumber { get; set; }
     public int AttemptsLeft { get; set; }
-    public int MaxAttempts { get; init; }
-    public int Min { get; init; }
-    public int Max { get; init; }
+    public int MaxAttempts { get; set; }
+    public int Min { get; set; }
+    public int Max { get; set; }
+
+    /// <summary>
+    /// Current session state: "playing", "won", or "lost".
+    /// </summary>
+    [Required]
+    [MaxLength(20)]
+    public string Status { get; set; } = "playing";
+
     public bool IsFinished { get; set; }
+    public int? UsedAttempts { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedAt { get; set; }
 }
 
-// Data JSON yang dikirim frontend saat menebak
+// Temporary records kept until Step 5/6 migrates GameService and GameEndpoints to DTOs.
 public record GuessRequest(int Guess);
 
-// Data JSON yang dibalas backend ke frontend
 public record GameResponse(
     Guid GameId,
     string Status,
