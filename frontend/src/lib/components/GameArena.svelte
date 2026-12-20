@@ -1,15 +1,25 @@
 <script lang="ts">
 	/**
-	 * Main interactive game arena combining active guessing, victory confetti, and game-over states.
+	 * Main interactive game arena combining active guessing, FPS damage feedback, SFX, and shortcuts.
 	 */
-	import confetti from 'canvas-confetti';
-	import { ArrowDown, ArrowUp, LogOut, Plus, Trophy } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import {
+		ArrowDown,
+		ArrowUp,
+		LogOut,
+		Plus,
+		Trophy,
+		Volume2,
+		VolumeX
+	} from '@lucide/svelte';
+	import DamageVignette from '#lib/components/DamageVignette.svelte';
 	import GameResultPanel from '#lib/components/GameResultPanel.svelte';
+	import HeartLives from '#lib/components/HeartLives.svelte';
+	import TactileKeypad from '#lib/components/TactileKeypad.svelte';
 	import { api, ApiError } from '#lib/api/client.ts';
 	import type { GameState, LeaderboardEntry } from '#lib/types/api.ts';
 	import { computeSearchWindow, type GuessEntry } from '#lib/utils/game-range.ts';
-	import HeartLives from '#lib/components/HeartLives.svelte';
-	import TactileKeypad from '#lib/components/TactileKeypad.svelte';
+	import { isMuted, setMuted, playClick, playLost, playWin, playWrong } from '#lib/utils/sound.ts';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -42,8 +52,13 @@
 	let loading = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let shakeScreen = $state(false);
+	let flashKey = $state(0);
+	let sfxMuted = $state(false);
+	let lastGameId = '';
 
-		let lastGameId = '';
+	onMount(() => {
+		sfxMuted = isMuted();
+	});
 
 	// Reset local guess history only when the backend issues a different gameId
 	$effect(() => {
@@ -58,11 +73,18 @@
 	const searchWindow = $derived(computeSearchWindow(game.min, game.max, history));
 	const lastGuess = $derived(history[0] ?? null);
 	const isWon = $derived(game.status.toLowerCase() === 'won');
-    const isLost = $derived(game.status.toLowerCase() === 'lost');
+	const isLost = $derived(game.status.toLowerCase() === 'lost');
 	const isFinished = $derived(isWon || isLost);
+	const isLowLife = $derived(!isFinished && game.attemptsLeft > 0 && game.attemptsLeft <= 2);
 
 	const windowLeftPct = $derived(((searchWindow.low - game.min) / (game.max - game.min + 1)) * 100);
 	const windowWidthPct = $derived((searchWindow.candidates / (game.max - game.min + 1)) * 100);
+
+	function toggleSfx() {
+		sfxMuted = !sfxMuted;
+		setMuted(sfxMuted);
+		if (!sfxMuted) playClick();
+	}
 
 	function triggerShake() {
 		shakeScreen = false;
@@ -72,22 +94,49 @@
 	}
 
 	function handleDigit(digit: string) {
-		if (guessInput.length >= 3) return;
-		guessInput = guessInput === '0' ? digit : `${guessInput}${digit}`;
+		playClick();
+		const current = String(guessInput ?? '');
+		if (current.length >= 3) return;
+		guessInput = current === '0' ? digit : `${current}${digit}`;
 	}
 
 	function handleClear() {
+		playClick();
 		guessInput = '';
 		errorMessage = null;
+	}
+
+	function handleGlobalKeydown(event: KeyboardEvent) {
+		if (isFinished || loading) return;
+		const target = event.target as HTMLElement | null;
+		if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+			return;
+		}
+
+		if (event.key >= '0' && event.key <= '9') {
+			event.preventDefault();
+			handleDigit(event.key);
+		} else if (event.key === 'Backspace') {
+			event.preventDefault();
+			playClick();
+			guessInput = String(guessInput ?? '').slice(0, -1);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			handleClear();
+		} else if (event.key === 'Enter' && String(guessInput ?? '').trim() !== '') {
+			event.preventDefault();
+			void submitGuess();
+		}
 	}
 
 	async function submitGuess(event?: SubmitEvent) {
 		event?.preventDefault();
 		errorMessage = null;
 
-		const parsed = Number.parseInt(guessInput, 10);
+		const parsed = Number.parseInt(String(guessInput ?? ''), 10);
 		if (Number.isNaN(parsed) || parsed < game.min || parsed > game.max) {
 			errorMessage = `Masukkan angka antara ${game.min} sampai ${game.max}.`;
+			playWrong();
 			triggerShake();
 			return;
 		}
@@ -96,34 +145,41 @@
 		try {
 			const updated = await api.makeGuess(token, game.gameId, parsed);
 			const won = updated.status.toLowerCase() === 'won';
-const hint = won
-	? 'win'
-	: updated.message.toLowerCase().includes('rendah')
-		? 'low'
-		: 'high';
+			const lost = updated.status.toLowerCase() === 'lost';
+			const hint = won
+				? 'win'
+				: updated.message.toLowerCase().includes('rendah')
+					? 'low'
+					: 'high';
 
-history = [{ guess: parsed, hint }, ...history];
-guessInput = '';
-onGameChange(updated);
+			history = [{ guess: parsed, hint }, ...history];
+			guessInput = '';
+			onGameChange(updated);
 
-if (won) {
-	confetti({
-		particleCount: 90,
-		spread: 70,
-		origin: { y: 0.6 }
-	});
-} else {
-	triggerShake();
-}
+			if (won) {
+				playWin();
+			} else if (lost) {
+				flashKey += 1;
+				playLost();
+			} else {
+				flashKey += 1;
+				playWrong();
+				triggerShake();
+			}
 		} catch (err) {
 			errorMessage =
 				err instanceof ApiError ? err.message : 'Gagal mengirim tebakan. Coba lagi.';
+			playWrong();
 			triggerShake();
 		} finally {
 			loading = false;
 		}
 	}
 </script>
+
+<svelte:window onkeydown={handleGlobalKeydown} />
+
+<DamageVignette {flashKey} lowLife={isLowLife} />
 
 <div class="flex min-h-screen flex-col bg-background text-foreground">
 	<!-- Top Chassis Bar -->
@@ -139,6 +195,22 @@ if (won) {
 			{:else}
 				<Badge>NYAWA: {game.attemptsLeft}/10 ♥</Badge>
 			{/if}
+
+			<button
+				type="button"
+				onclick={toggleSfx}
+				aria-label={sfxMuted ? 'Nyalakan efek suara' : 'Matikan efek suara'}
+				class="inline-flex cursor-pointer items-center gap-1.5 text-[#FAF7F0] hover:text-[#FF4500]"
+			>
+				{#if sfxMuted}
+					<VolumeX class="size-3.5 text-[#888880]" />
+					<span>[ SFX: OFF ]</span>
+				{:else}
+					<Volume2 class="size-3.5 text-[#00A859]" />
+					<span>[ SFX: ON ]</span>
+				{/if}
+			</button>
+
 			<button
 				type="button"
 				onclick={onLogout}
@@ -188,10 +260,17 @@ if (won) {
 
 				<!-- Narrowed Search Window -->
 				<div class="flex flex-col gap-2.5 rounded-[4px] border-2 border-[#111110] bg-secondary p-4">
-					<span class="text-xs font-bold tracking-wider uppercase">
-						AREA TARGET SAAT INI: [ {searchWindow.low} — {searchWindow.high} ] (TINGGAL{' '}
-						{searchWindow.candidates} ANGKA)
-					</span>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<span class="text-xs font-bold tracking-wider uppercase">
+							AREA TARGET SAAT INI: [ {searchWindow.low} — {searchWindow.high} ] (TINGGAL{' '}
+							{searchWindow.candidates} ANGKA)
+						</span>
+						{#if searchWindow.candidates <= 10}
+							<span class="rounded-[2px] border border-[#111110] bg-[#FF4500] px-2 py-0.5 text-[11px] font-bold text-[#111110] uppercase">
+								TINGGAL DIKIT LAGI!
+							</span>
+						{/if}
+					</div>
 					<div class="relative h-5 w-full overflow-hidden rounded-[2px] border border-[#111110] bg-[#C8C5BC]">
 						<div
 							class="absolute top-0 h-full bg-[#FF4500] transition-all duration-300"

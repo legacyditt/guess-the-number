@@ -45,7 +45,7 @@
 			class="inline-flex cursor-pointer items-center gap-1.5 text-[#FF4500] hover:underline"
 		>
 			<ArrowLeft class="size-3.5" />
-			<span>[ &lt;- BALIK KE GAME ]</span>
+			<span>[ BALIK KE GAME ]</span>
 		</button>
 	</header>
 

@@ -2,6 +2,8 @@
 	/**
 	 * Full-screen Neo-Brutalist result panel for both Won and Lost game outcomes.
 	 */
+	import { onMount } from 'svelte';
+	import confetti from 'canvas-confetti';
 	import { Plus, RotateCcw } from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -18,6 +20,30 @@
 
 	const isWon = $derived(outcome === 'Won');
 	const formattedSecret = $derived(String(secretNumber).padStart(3, '0'));
+
+	onMount(() => {
+		if (outcome !== 'Won') return;
+
+		const colors = ['#FF4500', '#00A859', '#34D399', '#F59E0B', '#111110'];
+		confetti({
+			particleCount: 70,
+			angle: 60,
+			spread: 65,
+			origin: { x: 0.1, y: 0.65 },
+			colors,
+			zIndex: 9999,
+			disableForReducedMotion: true
+		});
+		confetti({
+			particleCount: 70,
+			angle: 120,
+			spread: 65,
+			origin: { x: 0.9, y: 0.65 },
+			colors,
+			zIndex: 9999,
+			disableForReducedMotion: true
+		});
+	});
 </script>
 
 <main class="flex flex-1 flex-col items-center justify-center gap-8 p-6 sm:p-12">
@@ -57,7 +83,7 @@
 		<Button size="lg" onclick={onNewGame}>
 			{#if isWon}
 				<Plus class="size-4" />
-				<span>+ MAIN LAGI YUK!</span>
+				<span>MAIN LAGI YUK!</span>
 			{:else}
 				<RotateCcw class="size-4" />
 				<span>+ COBA LAGI YUK!</span>
