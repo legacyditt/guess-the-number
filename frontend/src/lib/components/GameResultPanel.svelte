@@ -57,7 +57,7 @@
 		<Button size="lg" onclick={onNewGame}>
 			{#if isWon}
 				<Plus class="size-4" />
-				<span>+ MAIN LAGI YUK!</span>
+				<span>MAIN LAGI YUK!</span>
 			{:else}
 				<RotateCcw class="size-4" />
 				<span>+ COBA LAGI YUK!</span>

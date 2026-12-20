@@ -19,6 +19,7 @@
 - `frontend/src/lib/utils/sound.test.ts` — Unit tests for mute persistence & safe no-op when `AudioContext` is unavailable
 - `frontend/src/lib/components/DamageVignette.svelte` — Fixed FPS red vignette flash (`~300ms`) + low-HP (`<= 2` lives) inset danger border
 - `frontend/src/lib/components/HeartLives.svelte` — Highlight newly lost heart briefly before dimming
+- `frontend/src/lib/components/GameResultPanel.svelte` — Fire dual-cannon Neo-Brutalist `canvas-confetti` celebration on win (`zIndex: 9999`, `disableForReducedMotion: true`)
 - `frontend/src/lib/components/GameArena.svelte` — Integrate `DamageVignette`, SFX calls + `[ SFX: ON/OFF ]` header toggle, global `svelte:window` keyboard shortcuts (`0–9`, `Backspace`, `Escape`), and `TINGGAL DIKIT LAGI!` proximity badge (`candidates <= 10`)
 
 ---
@@ -273,7 +274,8 @@ git commit -m "feat(frontend): add FPS DamageVignette overlay and heart-loss fla
 - [ ] **Step 1: Add `DamageVignette`, `sfxMuted` state + `[ SFX: ON/OFF ]` button in Top Bar, `flashKey` increment on wrong guess, and `playClick`/`playWrong`/`playWin`/`playLost` calls**
 - [ ] **Step 2: Add `<svelte:window onkeydown={handleGlobalKeydown} />` for `0–9`, `Backspace`, `Escape` (skipping when an `INPUT` or `TEXTAREA` is already focused so double-typing never happens)**
 - [ ] **Step 3: Add `TINGGAL DIKIT LAGI!` badge inside `AREA TARGET SAAT INI` when `searchWindow.candidates <= 10`**
-- [ ] **Step 4: Verify all checks & build**
+- [ ] **Step 4: Move & upgrade `canvas-confetti` to `GameResultPanel.svelte` (`onMount` when `isWon` is true, firing dual left/right cannons with Neo-Brutalist colors `['#FF4500', '#00A859', '#34D399', '#F59E0B', '#111110']`, `zIndex: 9999`, `disableForReducedMotion: true`)**
+- [ ] **Step 5: Verify all checks & build**
 
 Run: `cd frontend; npm run check; npm test; npm run build`
 Expected: `0 errors`, all tests pass, build succeeds.

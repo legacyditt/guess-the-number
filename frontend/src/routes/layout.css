@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/geist";
@@ -6,73 +6,105 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-	--background: #FAF7F0;
-	--foreground: #111110;
-	--card: #FAF7F0;
-	--card-foreground: #111110;
-	--popover: #FAF7F0;
-	--popover-foreground: #111110;
-	--primary: #FF4500;
-	--primary-foreground: #111110;
-	--secondary: #E2DFD5;
-	--secondary-foreground: #111110;
-	--muted: #E2DFD5;
-	--muted-foreground: #555550;
-	--accent: #FF4500;
-	--accent-foreground: #111110;
-	--destructive: #EF4444;
-	--destructive-foreground: #FAF7F0;
-	--border: #111110;
-	--input: #111110;
-	--ring: #111110;
-	--radius: 4px;
+  --background: #faf7f0;
+  --foreground: #111110;
+  --card: #faf7f0;
+  --card-foreground: #111110;
+  --popover: #faf7f0;
+  --popover-foreground: #111110;
+  --primary: #ff4500;
+  --primary-foreground: #111110;
+  --secondary: #e2dfd5;
+  --secondary-foreground: #111110;
+  --muted: #e2dfd5;
+  --muted-foreground: #555550;
+  --accent: #ff4500;
+  --accent-foreground: #111110;
+  --destructive: #ef4444;
+  --destructive-foreground: #faf7f0;
+  --border: #111110;
+  --input: #111110;
+  --ring: #111110;
+  --radius: 4px;
 }
 
 @theme inline {
-	--font-sans: 'Geist Variable', sans-serif;
-	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	--color-ring: var(--ring);
-	--color-input: var(--input);
-	--color-border: var(--border);
-	--color-destructive: var(--destructive);
-	--color-destructive-foreground: var(--destructive-foreground);
-	--color-accent-foreground: var(--accent-foreground);
-	--color-accent: var(--accent);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-muted: var(--muted);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-secondary: var(--secondary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-primary: var(--primary);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-popover: var(--popover);
-	--color-card-foreground: var(--card-foreground);
-	--color-card: var(--card);
-	--color-foreground: var(--foreground);
-	--color-background: var(--background);
-	--radius-sm: var(--radius);
-	--radius-md: var(--radius);
-	--radius-lg: var(--radius);
-	--radius-xl: var(--radius);
+  --font-sans: "Geist Variable", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
 }
 
 @layer base {
-	* {
-		@apply border-border outline-ring/50;
-	}
-	body {
-		@apply bg-background text-foreground font-mono antialiased;
-	}
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-mono antialiased;
+  }
 }
 
 @keyframes nb-shake {
-	0%, 100% { transform: translateX(0); }
-	20% { transform: translateX(-6px); }
-	40% { transform: translateX(6px); }
-	60% { transform: translateX(-4px); }
-	80% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
 }
 
 .animate-nb-shake {
-	animation: nb-shake 0.35s ease-in-out;
+  animation: nb-shake 0.35s ease-in-out;
+}
+
+@keyframes nb-damage-flash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-nb-damage {
+  animation: nb-damage-flash 320ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nb-shake,
+  .animate-nb-damage,
+  .animate-pulse {
+    animation: none !important;
+  }
 }
