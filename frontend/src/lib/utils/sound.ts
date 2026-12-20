@@ -18,6 +18,14 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
+ * Unlocks Web Audio on a direct user gesture before async API calls.
+ */
+export function unlockAudio(): void {
+	if (isMuted()) return;
+	getAudioContext();
+}
+
+/**
  * Returns whether game sound effects are currently muted.
  */
 export function isMuted(): boolean {
@@ -37,18 +45,15 @@ export function setMuted(muted: boolean): void {
 	}
 }
 
-function playTone(
+function scheduleTone(
+	ctx: AudioContext,
 	freq: number,
 	durationSec: number,
-	type: OscillatorType = 'triangle',
-	gainPeak = 0.08,
-	delaySec = 0,
+	type: OscillatorType,
+	gainPeak: number,
+	delaySec: number,
 	endFreq?: number
 ): void {
-	if (isMuted()) return;
-	const ctx = getAudioContext();
-	if (!ctx) return;
-
 	const start = ctx.currentTime + delaySec;
 	const osc = ctx.createOscillator();
 	const gain = ctx.createGain();
@@ -69,24 +74,46 @@ function playTone(
 	osc.stop(start + durationSec + 0.02);
 }
 
+function playTone(
+	freq: number,
+	durationSec: number,
+	type: OscillatorType = 'triangle',
+	gainPeak = 0.22,
+	delaySec = 0,
+	endFreq?: number
+): void {
+	if (isMuted()) return;
+	const ctx = getAudioContext();
+	if (!ctx) return;
+
+	if (ctx.state === 'suspended') {
+		void ctx.resume().then(() => {
+			scheduleTone(ctx, freq, durationSec, type, gainPeak, delaySec, endFreq);
+		});
+		return;
+	}
+
+	scheduleTone(ctx, freq, durationSec, type, gainPeak, delaySec, endFreq);
+}
+
 /** Short mechanical click for keypad and button presses. */
 export function playClick(): void {
-	playTone(620, 0.035, 'triangle', 0.06);
+	playTone(620, 0.045, 'triangle', 0.2);
 }
 
 /** Low thud played when a guess is wrong. */
 export function playWrong(): void {
-	playTone(150, 0.14, 'sawtooth', 0.07, 0, 85);
+	playTone(160, 0.16, 'sawtooth', 0.22, 0, 80);
 }
 
 /** Ascending arpeggio chime played on win. */
 export function playWin(): void {
 	const notes = [523.25, 659.25, 783.99, 1046.5];
-	notes.forEach((n, idx) => playTone(n, 0.14, 'triangle', 0.08, idx * 0.08));
+	notes.forEach((n, idx) => playTone(n, 0.16, 'triangle', 0.25, idx * 0.08));
 }
 
 /** Descending tone played on game over. */
 export function playLost(): void {
 	const notes = [392.0, 329.63, 261.63];
-	notes.forEach((n, idx) => playTone(n, 0.18, 'sawtooth', 0.06, idx * 0.12));
+	notes.forEach((n, idx) => playTone(n, 0.2, 'sawtooth', 0.2, idx * 0.12));
 }
